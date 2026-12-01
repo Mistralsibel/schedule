@@ -1363,9 +1363,153 @@
         }
 
         body.focus-mode .main-content {
-            max-width: clamp(400px, 52vw, 620px);
-            margin: 0 auto;
-            transition: max-width 0.55s var(--ease-spring);
+            display: none; /* 专注模式有独立会话页, 不再显示任务列表 */
+        }
+
+        .focus-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-overlay);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        body.focus-mode .focus-overlay {
+            display: flex;
+        }
+
+        .focus-panel {
+            width: min(440px, 92vw);
+        }
+
+        .focus-presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .focus-presets button {
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: var(--radius-xs);
+            border: 1px solid var(--border-light);
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            cursor: pointer;
+            letter-spacing: 0.03em;
+            transition: all var(--duration-fast) var(--ease-spring);
+        }
+
+        .focus-presets button:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .focus-presets button.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(109, 148, 192, 0.12);
+        }
+
+        .focus-custom {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .focus-custom input {
+            width: 90px !important;
+        }
+
+        .focus-deadline-hint {
+            font-size: 13px;
+            color: var(--accent);
+            letter-spacing: 0.03em;
+            margin: -6px 0 14px;
+            min-height: 18px;
+        }
+
+        .focus-session {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .focus-session-title {
+            font-size: 21px;
+            color: var(--text-primary);
+            letter-spacing: 0.06em;
+            margin-bottom: 8px;
+        }
+
+        .focus-session-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            margin-bottom: 30px;
+        }
+
+        .focus-clock {
+            font-size: clamp(56px, 10vw, 96px);
+            font-weight: 300;
+            color: var(--text-primary);
+            letter-spacing: 0.06em;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 34px rgba(109, 148, 192, 0.35);
+            margin-bottom: 36px;
+            line-height: 1.1;
+        }
+
+        .focus-clock.overdue {
+            font-size: clamp(30px, 6vw, 52px);
+            color: var(--overdue);
+            text-shadow: 0 0 26px rgba(204, 138, 138, 0.35);
+        }
+
+        .focus-session-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .focus-session-actions button {
+            padding: 10px 22px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-light);
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            font-size: 13px;
+            cursor: pointer;
+            letter-spacing: 0.04em;
+            transition: all var(--duration-fast) var(--ease-spring);
+        }
+
+        .focus-session-actions button:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .focus-session-actions #focus-complete {
+            background: linear-gradient(135deg, var(--accent), var(--accent-soft));
+            border: none;
+            color: #FFFFFF;
+        }
+
+        .focus-session-actions #focus-complete:hover {
+            color: #FFFFFF;
+            box-shadow: 0 6px 20px rgba(109, 148, 192, 0.4);
         }
 
         .focus-exit-btn {
@@ -2342,11 +2486,7 @@
     <img src="assets/logo.png" alt="Chrono">
 </div>
 
-<!-- ====== 主题音效 ====== -->
-<audio id="audio-day" loop preload="auto" volume="0.3"
-    src="https://sybel.oss-cn-hangzhou.aliyuncs.com/audio-day.mp3"></audio>
-<audio id="audio-night" loop preload="auto" volume="0.3"
-    src="https://sybel.oss-cn-hangzhou.aliyuncs.com/audio-night.mp3"></audio>
+<!-- ====== 主题环境音: 由 WebAudio 程序合成, 见脚本中 ambient (无音频文件、无外链) ====== -->
 
 <!-- ====== 修改用户名弹窗 ====== -->
 <div class="modal-mask" id="name-modal">
@@ -2439,6 +2579,54 @@
         <div class="modal-buttons">
             <button class="btn-cancel" id="extend-cancel">取消</button>
             <button class="btn-save" id="extend-save">确认延长</button>
+        </div>
+    </div>
+</div>
+
+<!-- ====== 专注模式 ====== -->
+<div class="focus-overlay" id="focus-overlay">
+    <!-- 设置页 -->
+    <div class="modal-box focus-panel" id="focus-setup">
+        <h3 class="modal-title">开始一段专注</h3>
+        <div class="form-row">
+            <label>专注任务</label>
+            <input type="text" id="focus-task-input" placeholder="现在要专注做什么？">
+        </div>
+        <div class="form-row">
+            <label>匹配本周任务（可选）</label>
+            <select id="focus-match-select">
+                <option value="">不匹配，自由专注</option>
+            </select>
+        </div>
+        <div class="form-row" id="focus-duration-row">
+            <label>专注时长（番茄钟）</label>
+            <div class="focus-presets">
+                <button type="button" data-min="15">15 分钟</button>
+                <button type="button" data-min="25" class="active">25 分钟</button>
+                <button type="button" data-min="45">45 分钟</button>
+                <button type="button" data-min="60">60 分钟</button>
+            </div>
+            <div class="focus-custom">
+                <input type="number" id="focus-custom-min" min="1" max="600" placeholder="自定义">
+                <span>分钟</span>
+            </div>
+        </div>
+        <div class="focus-deadline-hint" id="focus-deadline-hint"></div>
+        <div class="modal-buttons">
+            <button class="btn-cancel" id="focus-cancel">取消</button>
+            <button class="btn-save" id="focus-start">开始专注</button>
+        </div>
+    </div>
+    <!-- 会话页 -->
+    <div class="focus-session" id="focus-session" style="display:none">
+        <div class="focus-session-title" id="focus-session-title"></div>
+        <div class="focus-session-sub" id="focus-session-sub"></div>
+        <div class="focus-clock" id="focus-clock">25:00</div>
+        <div class="focus-session-actions">
+            <button id="focus-pause">暂停</button>
+            <button id="focus-reset">重置</button>
+            <button id="focus-complete">标记完成</button>
+            <button id="focus-end">结束专注</button>
         </div>
     </div>
 </div>
@@ -2956,6 +3144,180 @@
             chimeNote(ctx, f * 2, t + i * 0.13, 0.9, 0.02);
         });
     }
+
+    // ---- 环境音 (WebAudio 程序合成, 无音频文件) ----
+    // 白天: 风 + 偶发鸟鸣;  夜晚: 更沉的夜风 + 一阵一阵虫鸣
+    // 替代原先外链 OSS 的 audio-day.mp3 / audio-night.mp3 (已 404)
+    const ambient = (() => {
+        const VOLUME = 0.30;   // 与原 <audio volume="0.3"> 一致
+        let master = null;     // 总音量节点
+        let live = [];         // 常驻节点
+        let timers = new Set(); // 未触发的随机事件定时器 (触发即移出, 避免长跑泄漏)
+        let current = null;    // 当前氛围: "" 日 / "dark" 夜 / null 未播放
+        let noiseBuf = null;
+
+        function noise(ctx) {
+            if (!noiseBuf) {
+                const len = Math.floor(ctx.sampleRate * 2);
+                noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+                const d = noiseBuf.getChannelData(0);
+                for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+            }
+            return noiseBuf;
+        }
+
+        // 风: 白噪声 → 高通(去次声轰鸣) → 低通 → 音量
+        // 两条极慢 LFO 分别吹动"风量"与"音色明暗"
+        // 调音旋钮: g.gain 是风的厚度, gustAmt 是阵风起伏幅度
+        function buildWind(ctx, night) {
+            const src = ctx.createBufferSource();
+            src.buffer = noise(ctx);
+            src.loop = true;
+
+            const hp = ctx.createBiquadFilter();
+            hp.type = "highpass";
+            hp.frequency.value = 90;      // 削掉 90Hz 以下, 否则像低音嗡鸣而非风
+            hp.Q.value = 0.7;
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = night ? 420 : 700;   // 夜风更闷更沉
+            lp.Q.value = 0.6;
+
+            const g = ctx.createGain();
+            g.gain.value = night ? 0.60 : 0.50;
+
+            src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master);
+            src.start();
+            live.push(src, hp, lp, g);
+
+            // 阵风: 极慢起伏, 让风不是死板的白噪
+            const gustLfo = ctx.createOscillator();
+            const gustAmt = ctx.createGain();
+            gustLfo.frequency.value = night ? 0.05 : 0.08;
+            gustAmt.gain.value = 0.22;
+            gustLfo.connect(gustAmt); gustAmt.connect(g.gain);
+            gustLfo.start();
+            live.push(gustLfo, gustAmt);
+
+            // 明暗: 低通频率漂移, 像风绕过不同障碍
+            const timLfo = ctx.createOscillator();
+            const timAmt = ctx.createGain();
+            timLfo.frequency.value = 0.037;
+            timAmt.gain.value = night ? 130 : 230;
+            timLfo.connect(timAmt); timAmt.connect(lp.frequency);
+            timLfo.start();
+            live.push(timLfo, timAmt);
+        }
+
+        // 鸟鸣: 随机间隔的一串上滑短音
+        function birdChirp(ctx) {
+            const t = ctx.currentTime;
+            const base = 2100 + Math.random() * 1400;
+            const n = 2 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < n; i++) {
+                const st = t + i * (0.09 + Math.random() * 0.05);
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(base, st);
+                osc.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.3), st + 0.07);
+                g.gain.setValueAtTime(0.0001, st);
+                g.gain.exponentialRampToValueAtTime(0.22, st + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.0001, st + 0.13);
+                osc.connect(g); g.connect(master);
+                osc.start(st); osc.stop(st + 0.16);
+            }
+        }
+
+        // 虫鸣: ~4.4kHz 载波被 38~60Hz 方波颤动切成脉冲串, 一阵一阵
+        function cricketBurst(ctx) {
+            const t = ctx.currentTime;
+            const dur = 0.3 + Math.random() * 0.5;
+            const car = ctx.createOscillator();
+            car.type = "sine";
+            car.frequency.value = 4100 + Math.random() * 900;
+
+            const trem = ctx.createOscillator();
+            trem.type = "square";
+            trem.frequency.value = 38 + Math.random() * 22;
+            const tremAmt = ctx.createGain();
+            tremAmt.gain.value = 0.18;   // 与 env 峰值同量级 → 完全门控, 出"唧…唧…"脉冲而非嗡嗡
+
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.0001, t);
+            env.gain.exponentialRampToValueAtTime(0.18, t + 0.03);
+            env.gain.setValueAtTime(0.18, t + dur * 0.7);
+            env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+            trem.connect(tremAmt); tremAmt.connect(env.gain);
+            car.connect(env); env.connect(master);
+            car.start(t); trem.start(t);
+            car.stop(t + dur + 0.05); trem.stop(t + dur + 0.05);
+        }
+
+        // 随机间隔反复触发 (虫鸣/鸟鸣不是节拍器, 要错落)
+        function everyRandom(fn, min, max) {
+            let id = null;
+            const tick = () => {
+                timers.delete(id);                 // 已触发 → 移出待清理集合
+                if (audioCtx) fn(audioCtx);
+                id = setTimeout(tick, min + Math.random() * (max - min));
+                timers.add(id);
+            };
+            id = setTimeout(tick, min + Math.random() * (max - min));
+            timers.add(id);
+        }
+
+        function release(nodes) {
+            nodes.forEach(n => {
+                try { if (n.stop) n.stop(); } catch (e) {}
+                try { n.disconnect(); } catch (e) {}
+            });
+        }
+
+        function stop() {
+            timers.forEach(clearTimeout);
+            timers.clear();
+            const oldMaster = master, oldLive = live;
+            master = null; live = []; current = null;
+            if (oldMaster && audioCtx) {
+                // 淡出再断开, 避免"咔"一声
+                const t = audioCtx.currentTime;
+                try {
+                    oldMaster.gain.cancelScheduledValues(t);
+                    oldMaster.gain.setValueAtTime(oldMaster.gain.value, t);
+                    oldMaster.gain.linearRampToValueAtTime(0, t + 0.3);
+                } catch (e) {}
+                setTimeout(() => { release(oldLive); try { oldMaster.disconnect(); } catch (e) {} }, 350);
+            } else {
+                release(oldLive);
+                if (oldMaster) { try { oldMaster.disconnect(); } catch (e) {} }
+            }
+        }
+
+        function start(theme) {
+            if (current === theme) return;          // 同主题重复调用不打断当前氛围
+            const ctx = ensureAudioCtx();
+            if (!ctx) return;
+            stop();                                  // 与旧氛围交叉淡入淡出
+
+            master = ctx.createGain();
+            master.connect(ctx.destination);
+            const t = ctx.currentTime;
+            master.gain.setValueAtTime(0, t);
+            master.gain.linearRampToValueAtTime(VOLUME, t + 1.2);
+            live.push(master);
+
+            buildWind(ctx, theme === "dark");
+            if (theme === "dark") everyRandom(cricketBurst, 700, 2600);
+            else                  everyRandom(birdChirp, 1800, 6000);
+
+            current = theme;
+        }
+
+        return { start, stop, isOn: () => current !== null };
+    })();
 
     function playCompleteFlash() {
         let flash = document.getElementById("complete-flash");
@@ -3485,65 +3847,270 @@
         showNotify(wasLater ? "截止时间已延长 ✨" : "截止时间已更新");
     };
 
-    // ---- 专注模式 ----
-    document.getElementById("focus-btn").onclick = () => {
-        document.body.classList.toggle("focus-mode");
-        const isFocus = document.body.classList.contains("focus-mode");
-        const btn = document.getElementById("focus-btn");
-        if (isFocus) {
-            btn.innerText = "退出专注";
-            btn.style.background = "rgba(109,148,192,0.22)";
-            btn.style.color = "var(--accent)";
-            showNotify("已进入专注模式，右上角按钮可随时退出");
-        } else {
-            btn.innerText = "专注模式";
-            btn.style.background = "";
-            btn.style.color = "";
-            showNotify("已退出专注模式");
-        }
+    // ---- 专注模式: 任务输入 + 本周任务匹配 + 倒计时 ----
+    const focusState = {
+        timerId: null,
+        type: null,        // 'pomodoro' | 'deadline'
+        matchedId: null,
+        pomodoroMs: 25 * 60 * 1000,
+        remainingMs: 0,
+        endsAt: 0,
+        paused: false,
+        finished: false,
     };
 
-    document.getElementById("focus-exit").onclick = () => {
+    function focusFmt(ms) {
+        if (ms <= 0) return "00:00";
+        const totalSec = Math.ceil(ms / 1000);
+        const d = Math.floor(totalSec / 86400);
+        const h = Math.floor((totalSec % 86400) / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const p = n => String(n).padStart(2, "0");
+        if (d > 0) return `${d} 天 ${p(h)}:${p(m)}:${p(s)}`;
+        if (h > 0) return `${p(h)}:${p(m)}:${p(s)}`;
+        return `${p(m)}:${p(s)}`;
+    }
+
+    function stopFocusTimer() {
+        if (focusState.timerId) {
+            clearInterval(focusState.timerId);
+            focusState.timerId = null;
+        }
+    }
+
+    function updateFocusSetupHint() {
+        const sel = document.getElementById("focus-match-select");
+        const hint = document.getElementById("focus-deadline-hint");
+        const durRow = document.getElementById("focus-duration-row");
+        if (sel.value) {
+            const task = taskList.find(t => String(t.id) === sel.value);
+            durRow.style.display = "none";
+            if (task) {
+                const e = new Date(task.end);
+                const remain = e.getTime() - Date.now();
+                hint.textContent = remain > 0
+                    ? `截止 ${e.toLocaleString("zh-CN")} · 还剩 ${focusFmt(remain)}`
+                    : `截止 ${e.toLocaleString("zh-CN")} · 已到期`;
+            } else {
+                hint.textContent = "";
+            }
+        } else {
+            durRow.style.display = "";
+            hint.textContent = "";
+        }
+    }
+
+    function openFocusSetup() {
+        document.body.classList.add("focus-mode");
+        const btn = document.getElementById("focus-btn");
+        btn.innerText = "退出专注";
+        btn.style.background = "rgba(109,148,192,0.22)";
+        btn.style.color = "var(--accent)";
+
+        // 候选: 本周未完成任务, 按截止时间升序
+        const sel = document.getElementById("focus-match-select");
+        sel.innerHTML = `<option value="">不匹配，自由专注</option>`;
+        const { weekStart, weekEnd } = getWeekRange();
+        taskList
+            .filter(t => !t.done)
+            .filter(t => {
+                const s = new Date(t.start), e = new Date(t.end);
+                return s < weekEnd && e > weekStart;
+            })
+            .sort((a, b) => new Date(a.end) - new Date(b.end))
+            .forEach(t => {
+                const e = new Date(t.end);
+                const opt = document.createElement("option");
+                opt.value = String(t.id);
+                opt.textContent = `${t.title}（截止 ${e.getMonth() + 1}/${e.getDate()} ${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}）`;
+                sel.appendChild(opt);
+            });
+        sel.value = "";
+        updateFocusSetupHint();
+
+        document.getElementById("focus-setup").style.display = "";
+        document.getElementById("focus-session").style.display = "none";
+    }
+
+    function exitFocus(silent) {
+        stopFocusTimer();
         document.body.classList.remove("focus-mode");
         const btn = document.getElementById("focus-btn");
         btn.innerText = "专注模式";
         btn.style.background = "";
         btn.style.color = "";
-        showNotify("已退出专注模式");
+        focusState.type = null;
+        focusState.matchedId = null;
+        focusState.paused = false;
+        focusState.finished = false;
+        if (!silent) showNotify("已退出专注模式");
+    }
+
+    function focusTick() {
+        const clock = document.getElementById("focus-clock");
+        const sub = document.getElementById("focus-session-sub");
+        const pauseBtn = document.getElementById("focus-pause");
+        const resetBtn = document.getElementById("focus-reset");
+
+        if (focusState.type === "deadline") {
+            pauseBtn.style.display = "none";
+            resetBtn.style.display = "none";
+            const task = taskList.find(t => String(t.id) === focusState.matchedId);
+            if (!task) {
+                clock.textContent = "--:--";
+                sub.textContent = "匹配的任务已不存在";
+                return;
+            }
+            const remain = new Date(task.end).getTime() - Date.now();
+            clock.classList.toggle("overdue", remain <= 0);
+            clock.textContent = remain <= 0 ? "已到达截止时间" : focusFmt(remain);
+            sub.textContent = `截止 ${new Date(task.end).toLocaleString("zh-CN")}`;
+        } else {
+            pauseBtn.style.display = "";
+            resetBtn.style.display = "";
+            pauseBtn.innerText = focusState.paused ? "继续" : "暂停";
+            if (!focusState.paused && !focusState.finished) {
+                focusState.remainingMs = focusState.endsAt - Date.now();
+                if (focusState.remainingMs <= 0) {
+                    focusState.remainingMs = 0;
+                    focusState.finished = true;
+                    playChime();
+                    showNotify("专注完成，休息一下 ✨");
+                }
+            }
+            clock.classList.remove("overdue");
+            clock.textContent = focusFmt(focusState.remainingMs);
+            sub.textContent = focusState.finished
+                ? "本轮番茄钟已完成 🍅"
+                : (focusState.paused ? "已暂停" : `番茄钟专注 · ${Math.round(focusState.pomodoroMs / 60000)} 分钟`);
+        }
+    }
+
+    function startFocus() {
+        const title = document.getElementById("focus-task-input").value.trim();
+        if (!title) return showNotify("请先输入专注任务");
+        const selVal = document.getElementById("focus-match-select").value;
+        stopFocusTimer();
+        focusState.paused = false;
+        focusState.finished = false;
+        if (selVal) {
+            focusState.type = "deadline";
+            focusState.matchedId = selVal;
+        } else {
+            focusState.type = "pomodoro";
+            focusState.matchedId = null;
+            focusState.remainingMs = focusState.pomodoroMs;
+            focusState.endsAt = Date.now() + focusState.remainingMs;
+        }
+        document.getElementById("focus-setup").style.display = "none";
+        document.getElementById("focus-session").style.display = "";
+        document.getElementById("focus-session-title").textContent = title;
+        document.getElementById("focus-complete").style.display = selVal ? "" : "none";
+        focusTick();
+        focusState.timerId = setInterval(focusTick, 500);
+    }
+
+    document.getElementById("focus-btn").onclick = () => {
+        if (document.body.classList.contains("focus-mode")) exitFocus();
+        else openFocusSetup();
     };
 
-    // ---- 主题切换 (含音效联动) ----
-    const audioDay = document.getElementById("audio-day");
-    const audioNight = document.getElementById("audio-night");
+    document.getElementById("focus-exit").onclick = () => exitFocus();
+    document.getElementById("focus-cancel").onclick = () => exitFocus();
+    document.getElementById("focus-start").onclick = startFocus;
+    document.getElementById("focus-match-select").onchange = updateFocusSetupHint;
 
+    document.querySelectorAll(".focus-presets button").forEach(btn => {
+        btn.onclick = () => {
+            document.querySelectorAll(".focus-presets button").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            focusState.pomodoroMs = Number(btn.dataset.min) * 60 * 1000;
+            document.getElementById("focus-custom-min").value = "";
+        };
+    });
+    document.getElementById("focus-custom-min").oninput = (e) => {
+        const v = Number(e.target.value);
+        if (v >= 1 && v <= 600) {
+            document.querySelectorAll(".focus-presets button").forEach(b => b.classList.remove("active"));
+            focusState.pomodoroMs = v * 60 * 1000;
+        }
+    };
+
+    document.getElementById("focus-pause").onclick = () => {
+        if (focusState.type !== "pomodoro" || focusState.finished) return;
+        if (focusState.paused) {
+            focusState.endsAt = Date.now() + focusState.remainingMs;
+            focusState.paused = false;
+        } else {
+            focusState.remainingMs = focusState.endsAt - Date.now();
+            focusState.paused = true;
+        }
+        focusTick();
+    };
+
+    document.getElementById("focus-reset").onclick = () => {
+        if (focusState.type !== "pomodoro") return;
+        focusState.paused = false;
+        focusState.finished = false;
+        focusState.remainingMs = focusState.pomodoroMs;
+        focusState.endsAt = Date.now() + focusState.remainingMs;
+        focusTick();
+    };
+
+    document.getElementById("focus-complete").onclick = () => {
+        const task = taskList.find(t => String(t.id) === focusState.matchedId);
+        if (task && !task.done) {
+            task.done = true;
+            task.completedAt = Date.now();
+            saveStorage();
+            if (typeof window.refreshWishTree === "function") window.refreshWishTree();
+            const allDone = isTodayAllDone();
+            if (allDone) {
+                playMeteorShower();
+                playArpeggio();
+            } else {
+                playChime();
+            }
+            showNotify(allDone ? "今日任务已全部完成，流星雨为你而落 🌠" : "已完成一项任务，灵树结出新果实 ✨");
+        }
+        exitFocus(true);
+    };
+
+    document.getElementById("focus-end").onclick = () => exitFocus();
+
+    // ---- 主题切换 (含环境音联动) ----
     function getCurrentTheme() {
         return document.documentElement.dataset.theme || "";
     }
 
+    // 环境音由 WebAudio 程序合成 (见上方 ambient), 不再依赖外部 mp3
     function switchAudio(theme) {
-        const playTarget = theme === "dark" ? audioNight : audioDay;
-        const stopTarget = theme === "dark" ? audioDay : audioNight;
-        stopTarget.pause();
-        stopTarget.currentTime = 0;
-        if (playTarget.paused || playTarget.currentTime === 0) {
-            playTarget.volume = 0.30;
-            playTarget.play().catch(() => {}); // 静默处理 autoplay 拦截
-        }
+        ambient.start(theme);
     }
 
     function startAudio() {
-        const theme = getCurrentTheme();
-        switchAudio(theme);
+        switchAudio(getCurrentTheme());
         // 移除一次性监听
         document.removeEventListener("click", startAudio);
         document.removeEventListener("keydown", startAudio);
     }
 
-    // 浏览器 autoplay 策略：首次用户交互后启动音效
+    // 浏览器 autoplay 策略：首次用户交互后启动环境音
     document.addEventListener("click", startAudio, { once: true });
     document.addEventListener("keydown", startAudio, { once: true });
-    // 同时尝试直接播放（部分浏览器允许）
+    // 同时尝试直接启动（部分浏览器允许）
     switchAudio(getCurrentTheme());
+
+    // 切到后台标签页时挂起音频上下文，回来再恢复，避免白耗 CPU
+    document.addEventListener("visibilitychange", () => {
+        if (!audioCtx) return;
+        if (document.hidden) {
+            if (audioCtx.state === "running") audioCtx.suspend();
+        } else if (ambient.isOn() && audioCtx.state === "suspended") {
+            audioCtx.resume();
+        }
+    });
 
     document.getElementById("theme-switch").onclick = () => {
         const current = getCurrentTheme();
