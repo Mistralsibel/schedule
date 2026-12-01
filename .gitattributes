@@ -1,0 +1,21 @@
+# Windows 批处理必须是 CRLF: LF-only 时 cmd.exe 扫描 :label 可能失败,
+# 而 deploy.bat 依赖 goto fail / :fail 做错误处理
+*.bat text eol=crlf
+
+# 这个配置是发到 Linux 服务器给 nginx 用的, 必须保持 LF
+deploy/nginx.conf text eol=lf
+*.conf text eol=lf
+
+# 其余文本交给 core.autocrlf 处理
+*.html text
+*.js text
+*.css text
+*.md text
+
+# 二进制不做任何行尾转换
+*.png binary
+*.jpg binary
+*.webp binary
+*.mp3 binary
+*.woff binary
+*.woff2 binary
