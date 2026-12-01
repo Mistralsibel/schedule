@@ -2593,7 +2593,7 @@
             <input type="text" id="focus-task-input" placeholder="现在要专注做什么？">
         </div>
         <div class="form-row">
-            <label>匹配本周任务（可选）</label>
+            <label>匹配已有任务（可选）</label>
             <select id="focus-match-select">
                 <option value="">不匹配，自由专注</option>
             </select>
@@ -3908,22 +3908,28 @@
         btn.style.background = "rgba(109,148,192,0.22)";
         btn.style.color = "var(--accent)";
 
-        // 候选: 本周未完成任务, 按截止时间升序
+        // 候选: 所有未完成任务, 按截止时间升序, 打时间标签
+        // (逾期任务与未来任务也要能匹配, 只看本周会漏掉遗留待办)
         const sel = document.getElementById("focus-match-select");
         sel.innerHTML = `<option value="">不匹配，自由专注</option>`;
+        const now = new Date();
         const { weekStart, weekEnd } = getWeekRange();
+        const dayStart = new Date();
+        dayStart.setHours(0, 0, 0, 0);
+        const dayEnd = new Date(dayStart.getTime() + 24 * 3600 * 1000);
         taskList
             .filter(t => !t.done)
-            .filter(t => {
-                const s = new Date(t.start), e = new Date(t.end);
-                return s < weekEnd && e > weekStart;
-            })
             .sort((a, b) => new Date(a.end) - new Date(b.end))
             .forEach(t => {
-                const e = new Date(t.end);
+                const s = new Date(t.start), e = new Date(t.end);
+                let tag;
+                if (e <= now) tag = "已逾期";
+                else if (s < dayEnd && e > dayStart) tag = "今天";
+                else if (s < weekEnd && e > weekStart) tag = "本周";
+                else tag = e > weekEnd ? "更远" : "更早";
                 const opt = document.createElement("option");
                 opt.value = String(t.id);
-                opt.textContent = `${t.title}（截止 ${e.getMonth() + 1}/${e.getDate()} ${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}）`;
+                opt.textContent = `[${tag}] ${t.title}（截止 ${e.getMonth() + 1}/${e.getDate()} ${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}）`;
                 sel.appendChild(opt);
             });
         sel.value = "";
