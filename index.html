@@ -2588,7 +2588,7 @@
     <!-- 设置页 -->
     <div class="modal-box focus-panel" id="focus-setup">
         <h3 class="modal-title">开始一段专注</h3>
-        <div class="form-row">
+        <div class="form-row" id="focus-title-row">
             <label>专注任务</label>
             <input type="text" id="focus-task-input" placeholder="现在要专注做什么？">
         </div>
@@ -3883,7 +3883,10 @@
         const sel = document.getElementById("focus-match-select");
         const hint = document.getElementById("focus-deadline-hint");
         const durRow = document.getElementById("focus-duration-row");
+        const titleRow = document.getElementById("focus-title-row");
         if (sel.value) {
+            // 已匹配任务: 标题与时长都由任务决定, 隐藏自由输入
+            titleRow.style.display = "none";
             const task = taskList.find(t => String(t.id) === sel.value);
             durRow.style.display = "none";
             if (task) {
@@ -3896,6 +3899,7 @@
                 hint.textContent = "";
             }
         } else {
+            titleRow.style.display = "";
             durRow.style.display = "";
             hint.textContent = "";
         }
@@ -3994,9 +3998,16 @@
     }
 
     function startFocus() {
-        const title = document.getElementById("focus-task-input").value.trim();
-        if (!title) return showNotify("请先输入专注任务");
         const selVal = document.getElementById("focus-match-select").value;
+        let title;
+        if (selVal) {
+            const matched = taskList.find(t => String(t.id) === selVal);
+            if (!matched) return showNotify("匹配的任务已不存在，请重新选择");
+            title = matched.title;
+        } else {
+            title = document.getElementById("focus-task-input").value.trim();
+            if (!title) return showNotify("请先输入专注任务");
+        }
         stopFocusTimer();
         focusState.paused = false;
         focusState.finished = false;
