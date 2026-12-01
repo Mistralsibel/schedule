@@ -1456,6 +1456,10 @@
             margin-bottom: 30px;
         }
 
+        .focus-session-sub.overdue {
+            color: var(--overdue);
+        }
+
         .focus-clock {
             font-size: clamp(56px, 10vw, 96px);
             font-weight: 300;
@@ -2605,9 +2609,10 @@
                 <button type="button" data-min="25" class="active">25 分钟</button>
                 <button type="button" data-min="45">45 分钟</button>
                 <button type="button" data-min="60">60 分钟</button>
+                <button type="button" data-min="custom">自定义</button>
             </div>
-            <div class="focus-custom">
-                <input type="number" id="focus-custom-min" min="1" max="600" placeholder="自定义">
+            <div class="focus-custom" id="focus-custom-wrap" style="display:none">
+                <input type="number" id="focus-custom-min" min="1" max="600" placeholder="1-600">
                 <span>分钟</span>
             </div>
         </div>
@@ -3885,10 +3890,9 @@
         const durRow = document.getElementById("focus-duration-row");
         const titleRow = document.getElementById("focus-title-row");
         if (sel.value) {
-            // 已匹配任务: 标题与时长都由任务决定, 隐藏自由输入
+            // 已匹配任务: 标题由任务决定, 隐藏自由输入; 时长仍由用户自选
             titleRow.style.display = "none";
             const task = taskList.find(t => String(t.id) === sel.value);
-            durRow.style.display = "none";
             if (task) {
                 const e = new Date(task.end);
                 const remain = e.getTime() - Date.now();
@@ -3900,7 +3904,6 @@
             }
         } else {
             titleRow.style.display = "";
-            durRow.style.display = "";
             hint.textContent = "";
         }
     }
@@ -3960,40 +3963,44 @@
     function focusTick() {
         const clock = document.getElementById("focus-clock");
         const sub = document.getElementById("focus-session-sub");
-        const pauseBtn = document.getElementById("focus-pause");
-        const resetBtn = document.getElementById("focus-reset");
+        const p2 = n => String(n).padStart(2, "0");
+        document.getElementById("focus-pause").innerText = focusState.paused ? "继续" : "暂停";
 
-        if (focusState.type === "deadline") {
-            pauseBtn.style.display = "none";
-            resetBtn.style.display = "none";
+        // 主倒计时: 永远是用户设定的番茄钟时长
+        if (!focusState.paused && !focusState.finished) {
+            focusState.remainingMs = focusState.endsAt - Date.now();
+            if (focusState.remainingMs <= 0) {
+                focusState.remainingMs = 0;
+                focusState.finished = true;
+                playChime();
+                showNotify("专注完成，休息一下 ✨");
+            }
+        }
+        clock.classList.remove("overdue");
+        clock.textContent = focusFmt(focusState.remainingMs);
+
+        if (focusState.finished) {
+            sub.classList.remove("overdue");
+            sub.textContent = "本轮番茄钟已完成 🍅";
+            return;
+        }
+        // 匹配任务时: 截止时间作为参考信息显示在副标题
+        if (focusState.matchedId) {
             const task = taskList.find(t => String(t.id) === focusState.matchedId);
             if (!task) {
-                clock.textContent = "--:--";
-                sub.textContent = "匹配的任务已不存在";
+                sub.classList.remove("overdue");
+                sub.textContent = `番茄钟专注 · ${Math.round(focusState.pomodoroMs / 60000)} 分钟`;
                 return;
             }
-            const remain = new Date(task.end).getTime() - Date.now();
-            clock.classList.toggle("overdue", remain <= 0);
-            clock.textContent = remain <= 0 ? "已到达截止时间" : focusFmt(remain);
-            sub.textContent = `截止 ${new Date(task.end).toLocaleString("zh-CN")}`;
+            const e = new Date(task.end);
+            const remain = e.getTime() - Date.now();
+            sub.classList.toggle("overdue", remain <= 0);
+            sub.textContent = remain <= 0
+                ? `「${task.title}」已到达截止时间`
+                : `「${task.title}」截止 ${e.getMonth() + 1}/${e.getDate()} ${p2(e.getHours())}:${p2(e.getMinutes())} · 还剩 ${focusFmt(remain)}`;
         } else {
-            pauseBtn.style.display = "";
-            resetBtn.style.display = "";
-            pauseBtn.innerText = focusState.paused ? "继续" : "暂停";
-            if (!focusState.paused && !focusState.finished) {
-                focusState.remainingMs = focusState.endsAt - Date.now();
-                if (focusState.remainingMs <= 0) {
-                    focusState.remainingMs = 0;
-                    focusState.finished = true;
-                    playChime();
-                    showNotify("专注完成，休息一下 ✨");
-                }
-            }
-            clock.classList.remove("overdue");
-            clock.textContent = focusFmt(focusState.remainingMs);
-            sub.textContent = focusState.finished
-                ? "本轮番茄钟已完成 🍅"
-                : (focusState.paused ? "已暂停" : `番茄钟专注 · ${Math.round(focusState.pomodoroMs / 60000)} 分钟`);
+            sub.classList.remove("overdue");
+            sub.textContent = focusState.paused ? "已暂停" : `番茄钟专注 · ${Math.round(focusState.pomodoroMs / 60000)} 分钟`;
         }
     }
 
@@ -4011,15 +4018,10 @@
         stopFocusTimer();
         focusState.paused = false;
         focusState.finished = false;
-        if (selVal) {
-            focusState.type = "deadline";
-            focusState.matchedId = selVal;
-        } else {
-            focusState.type = "pomodoro";
-            focusState.matchedId = null;
-            focusState.remainingMs = focusState.pomodoroMs;
-            focusState.endsAt = Date.now() + focusState.remainingMs;
-        }
+        focusState.type = "pomodoro";
+        focusState.matchedId = selVal || null;
+        focusState.remainingMs = focusState.pomodoroMs;
+        focusState.endsAt = Date.now() + focusState.remainingMs;
         document.getElementById("focus-setup").style.display = "none";
         document.getElementById("focus-session").style.display = "";
         document.getElementById("focus-session-title").textContent = title;
@@ -4042,20 +4044,26 @@
         btn.onclick = () => {
             document.querySelectorAll(".focus-presets button").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
-            focusState.pomodoroMs = Number(btn.dataset.min) * 60 * 1000;
-            document.getElementById("focus-custom-min").value = "";
+            const wrap = document.getElementById("focus-custom-wrap");
+            if (btn.dataset.min === "custom") {
+                // 自定义小入口: 展开分钟输入框
+                wrap.style.display = "flex";
+                const v = Number(document.getElementById("focus-custom-min").value);
+                if (v >= 1 && v <= 600) focusState.pomodoroMs = v * 60 * 1000;
+            } else {
+                wrap.style.display = "none";
+                focusState.pomodoroMs = Number(btn.dataset.min) * 60 * 1000;
+                document.getElementById("focus-custom-min").value = "";
+            }
         };
     });
     document.getElementById("focus-custom-min").oninput = (e) => {
         const v = Number(e.target.value);
-        if (v >= 1 && v <= 600) {
-            document.querySelectorAll(".focus-presets button").forEach(b => b.classList.remove("active"));
-            focusState.pomodoroMs = v * 60 * 1000;
-        }
+        if (v >= 1 && v <= 600) focusState.pomodoroMs = v * 60 * 1000;
     };
 
     document.getElementById("focus-pause").onclick = () => {
-        if (focusState.type !== "pomodoro" || focusState.finished) return;
+        if (focusState.finished) return;
         if (focusState.paused) {
             focusState.endsAt = Date.now() + focusState.remainingMs;
             focusState.paused = false;
@@ -4067,7 +4075,6 @@
     };
 
     document.getElementById("focus-reset").onclick = () => {
-        if (focusState.type !== "pomodoro") return;
         focusState.paused = false;
         focusState.finished = false;
         focusState.remainingMs = focusState.pomodoroMs;
